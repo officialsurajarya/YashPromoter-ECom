@@ -26,16 +26,37 @@ app.use(
   })
 );
 
-const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
-  .split(',')
-  .map((o) => o.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
+const vercelOrigins = [
+  process.env.VERCEL_URL,
+  process.env.VERCEL_BRANCH_URL,
+  process.env.VERCEL_PROJECT_PRODUCTION_URL,
+]
+  .filter(Boolean)
+  .map((host) => `https://${host.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`);
+
+const allowedOrigins = Array.from(
+  new Set([
+    ...(process.env.CLIENT_URL || 'http://localhost:5173')
+      .split(',')
+      .map((o) => o.trim().replace(/\/+$/, ''))
+      .filter(Boolean),
+    ...vercelOrigins,
+  ])
+);
 
 app.use(
   cors({
     origin: (origin, callback) => {
       const normalizedOrigin = origin ? origin.replace(/\/+$/, '') : '';
-      if (!origin || allowedOrigins.includes(normalizedOrigin) || process.env.NODE_ENV === 'test') {
+      const isVercelPreview =
+        Boolean(process.env.VERCEL) && /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(normalizedOrigin);
+
+      if (
+        !origin ||
+        allowedOrigins.includes(normalizedOrigin) ||
+        isVercelPreview ||
+        process.env.NODE_ENV === 'test'
+      ) {
         callback(null, true);
       } else {
         callback(new Error('Not allowed by CORS'));
