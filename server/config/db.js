@@ -1,30 +1,36 @@
 import mongoose from 'mongoose';
 
-let cachedPromise = null;
+let cached = globalThis.__mongooseCache;
+if (!cached) {
+  cached = globalThis.__mongooseCache = { conn: null, promise: null };
+}
 
 const connectDB = async () => {
-  if (mongoose.connection.readyState === 1) {
-    return mongoose.connection;
+  if (cached.conn && mongoose.connection.readyState === 1) {
+    return cached.conn;
   }
 
-  const uri = process.env.MONGODB_URI;
+  const rawUri = process.env.MONGODB_URI;
+  const uri = rawUri ? rawUri.trim().replace(/^["']|["']$/g, '') : '';
   if (!uri) {
     throw new Error('MONGODB_URI is not defined in environment variables.');
   }
 
   try {
-    if (!cachedPromise) {
-      cachedPromise = mongoose.connect(uri, {
-        maxPoolSize: 15,
+    if (!cached.promise) {
+      cached.promise = mongoose.connect(uri, {
+        maxPoolSize: 10,
         serverSelectionTimeoutMS: 8000,
         socketTimeoutMS: 45000,
+        family: 4,
       });
     }
-    const conn = await cachedPromise;
-    console.log(`MongoDB connected: ${conn.connection.host}/${conn.connection.name}`);
-    return conn;
+    cached.conn = await cached.promise;
+    console.log(`MongoDB connected: ${cached.conn.connection.host}/${cached.conn.connection.name}`);
+    return cached.conn;
   } catch (error) {
-    cachedPromise = null;
+    cached.promise = null;
+    cached.conn = null;
     console.error('MongoDB connection error:', error.message);
     throw error;
   }
