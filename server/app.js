@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import compression from 'compression';
 import morgan from 'morgan';
+import connectDB from './config/db.js';
 
 import authRoutes from './routes/authRoutes.js';
 import catalogRoutes from './routes/catalogRoutes.js';
@@ -81,6 +82,18 @@ app.use((req, res, next) => {
 });
 
 app.use('/api', apiLimiter);
+
+if (process.env.NODE_ENV !== 'test') {
+  app.use('/api', async (req, res, next) => {
+    if (req.path === '/health') return next();
+    try {
+      await connectDB();
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
+}
 
 app.get('/api/health', (req, res) => {
   res.json({

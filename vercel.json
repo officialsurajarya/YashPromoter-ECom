@@ -19,6 +19,10 @@
             }
         },
         {
+            "source": "/((?!assets/|images/|.*\\..*).*)",
+            "destination": "/index.html"
+        },
+        {
             "source": "/(.*)",
             "destination": {
                 "service": "client"
